@@ -33,7 +33,7 @@ Le logiciel n'est pas signé, donc le système affiche un avertissement la premi
 - **Windows** : installer Python 3.10+ puis double-cliquer sur `build_exe.bat`.
 - **macOS** : installer Python depuis [python.org](https://www.python.org/downloads/macos/) puis lancer `bash build_mac.command`.
 
-Chaque modification du code poussée sur `main` crée automatiquement une nouvelle release avec les versions Windows et macOS (voir `.github/workflows/release.yml`).
+Chaque pull request est construite automatiquement pour Windows et macOS (vérification). Une fois fusionnée sur `main`, une nouvelle release est créée automatiquement avec les deux versions (voir `.github/workflows/release.yml`).
 
 ## Usage responsable
 

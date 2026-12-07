@@ -1,14 +1,21 @@
 # Construit automatiquement FBDownloader pour Windows (.exe) et macOS (.app universelle :
 # puces Apple + Intel) et les joint à la release GitHub.
 #
-# Déclenchement automatique : à chaque modification du code envoyée sur la branche main,
-# une nouvelle release (v1.0.<numéro>) est créée avec les deux fichiers.
-# Modifier seulement le README ne crée pas de release.
+# - Pull request vers main : construit Windows + macOS pour vérifier que tout marche
+#   (sans publier ; les fichiers sont téléchargeables dans l'onglet Actions -> Artifacts).
+# - PR fusionnée (ou modification envoyée directement sur main) : nouvelle release
+#   v1.0.<numéro> créée automatiquement avec les deux fichiers.
+# Seules les modifications du code déclenchent tout ça (pas le README).
 # Possible aussi à la main : onglet Actions -> "Build & Release" -> "Run workflow".
 
 name: Build & Release
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "fb_downloader.py"
+      - ".github/workflows/release.yml"
   push:
     branches: [main]
     paths:
@@ -72,6 +79,8 @@ jobs:
           path: FBDownloader-macOS.zip
 
   release:
+    # Pas de release pour une PR encore ouverte : seulement une fois fusionnée sur main
+    if: github.event_name != 'pull_request'
     needs: [windows, macos]
     runs-on: ubuntu-latest
     steps:
