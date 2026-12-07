@@ -1,16 +1,19 @@
 # Construit automatiquement FBDownloader pour Windows (.exe) et macOS (.app universelle :
 # puces Apple + Intel) et les joint à la release GitHub.
 #
-# Déclenchement :
-#  - en publiant une release sur GitHub (onglet Releases -> "Draft a new release")
-#  - ou à la main (onglet Actions -> "Build & Release" -> "Run workflow") pour tester :
-#    les fichiers sont alors disponibles en bas de la page du "run", rubrique Artifacts.
+# Déclenchement automatique : à chaque modification du code envoyée sur la branche main,
+# une nouvelle release (v1.0.<numéro>) est créée avec les deux fichiers.
+# Modifier seulement le README ne crée pas de release.
+# Possible aussi à la main : onglet Actions -> "Build & Release" -> "Run workflow".
 
 name: Build & Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - "fb_downloader.py"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
@@ -69,7 +72,6 @@ jobs:
           path: FBDownloader-macOS.zip
 
   release:
-    if: github.event_name == 'release'
     needs: [windows, macos]
     runs-on: ubuntu-latest
     steps:
@@ -82,9 +84,14 @@ jobs:
           mv out/windows/FBDownloader.exe FBDownloader-Windows.exe
           mv out/macos/FBDownloader-macOS.zip FBDownloader-macOS.zip
 
-      - name: Joindre les fichiers à la release
+      - name: Créer la release et y joindre les fichiers
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: FB Downloader v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          make_latest: true
           files: |
             FBDownloader-Windows.exe
             FBDownloader-macOS.zip
