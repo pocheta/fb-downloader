@@ -1,0 +1,90 @@
+# Construit automatiquement FBDownloader pour Windows (.exe) et macOS (.app universelle :
+# puces Apple + Intel) et les joint à la release GitHub.
+#
+# Déclenchement :
+#  - en publiant une release sur GitHub (onglet Releases -> "Draft a new release")
+#  - ou à la main (onglet Actions -> "Build & Release" -> "Run workflow") pour tester :
+#    les fichiers sont alors disponibles en bas de la page du "run", rubrique Artifacts.
+
+name: Build & Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Python de python.org pour macOS : universel (arm64 + Intel) et avec un Tk récent
+  MAC_PYTHON_VERSION: "3.13.1"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Construire FBDownloader.exe
+        run: |
+          python -m pip install --upgrade pyinstaller certifi
+          python -m PyInstaller --onefile --windowed --name FBDownloader fb_downloader.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/FBDownloader.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Python (python.org, universel)
+        run: |
+          curl -sSLo python.pkg "https://www.python.org/ftp/python/${MAC_PYTHON_VERSION}/python-${MAC_PYTHON_VERSION}-macos11.pkg"
+          sudo installer -pkg python.pkg -target /
+          V="${MAC_PYTHON_VERSION%.*}"
+          echo "PY=/Library/Frameworks/Python.framework/Versions/$V/bin/python3" >> "$GITHUB_ENV"
+
+      - name: Vérifier la version de Tk (sinon fenêtre vide)
+        run: |
+          "$PY" -c "import tkinter,sys; v=tkinter.Tcl().eval('info patchlevel'); print('Tk', v); sys.exit(0 if tuple(map(int, v.split('.')[:3]))>=(8,6,13) else 1)"
+
+      - name: Construire FBDownloader.app (universelle)
+        run: |
+          "$PY" -m pip install --upgrade pyinstaller certifi
+          "$PY" -m PyInstaller --windowed --noconfirm --target-arch universal2 --name FBDownloader fb_downloader.py
+          # ditto conserve la structure interne de l'app (liens symboliques)
+          ditto -c -k --keepParent dist/FBDownloader.app FBDownloader-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: FBDownloader-macOS.zip
+
+  release:
+    if: github.event_name == 'release'
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+
+      - name: Renommer pour la release
+        run: |
+          mv out/windows/FBDownloader.exe FBDownloader-Windows.exe
+          mv out/macos/FBDownloader-macOS.zip FBDownloader-macOS.zip
+
+      - name: Joindre les fichiers à la release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            FBDownloader-Windows.exe
+            FBDownloader-macOS.zip
